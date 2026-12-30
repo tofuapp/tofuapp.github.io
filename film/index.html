@@ -2158,16 +2158,17 @@ $('saveBtn').addEventListener('click',()=>{const c=document.documentElement.clon
  c.querySelector('#app').removeAttribute('style');
  c.querySelector('.bookview').classList.remove('entering');
  c.querySelector('#gatePrompt').textContent='轻翻扉页';
- for(const id of ['pocketPhoto','insertPhoto'])c.querySelector('#'+id).removeAttribute('src');for(const id of ['cards','coverContact','smallCan','largeCan','strip','spread'])c.querySelector('#'+id).textContent='';for(const id of ['coverMain','coverBottom','gatePhoto','detailImage'])c.querySelector('#'+id).removeAttribute('src');c.querySelector('#photoOverlay').classList.remove('show');c.querySelector('#letterOverlay').classList.remove('show');c.querySelector('#editor').classList.remove('show');c.querySelector('#toast').classList.remove('show');c.querySelector('#deskNote').style.opacity='1';c.querySelectorAll('.leaf').forEach(n=>n.remove());c.querySelector('#deskNote strong').textContent='';c.querySelector('#lockBtn').removeAttribute('disabled');const blob=new Blob(['<!DOCTYPE html>\n'+c.outerHTML],{type:'text/html;charset=utf-8'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='2026-拾光-胶卷账本-V26.html';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);showToast('已保存为独立离线相册')});
+ for(const id of ['pocketPhoto','insertPhoto'])c.querySelector('#'+id).removeAttribute('src');for(const id of ['cards','coverContact','smallCan','largeCan','strip','spread'])c.querySelector('#'+id).textContent='';for(const id of ['coverMain','coverBottom','gatePhoto','detailImage'])c.querySelector('#'+id).removeAttribute('src');c.querySelector('#photoOverlay').classList.remove('show');c.querySelector('#letterOverlay').classList.remove('show');c.querySelector('#editor').classList.remove('show');c.querySelector('#toast').classList.remove('show');c.querySelector('#deskNote').style.opacity='1';c.querySelectorAll('.leaf').forEach(n=>n.remove());c.querySelector('#deskNote strong').textContent='';c.querySelector('#lockBtn').removeAttribute('disabled');const blob=new Blob(['<!DOCTYPE html>\n'+c.outerHTML],{type:'text/html;charset=utf-8'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='2026-拾光-胶卷账本-V27.html';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);showToast('已保存为独立离线相册')});
 document.addEventListener('keydown',e=>{if(modal){if(e.key==='Escape'&&!e.isComposing){closeModal();return}if(['TEXTAREA','INPUT'].includes(document.activeElement?.tagName))return;if(modal==='photo'&&e.key==='ArrowLeft'){openPhoto(detail-1);e.preventDefault()}if(modal==='photo'&&e.key==='ArrowRight'){openPhoto(detail+1);e.preventDefault()}return}
 if(e.key==='Escape'&&tracking){cancelPull();return}if(e.key==='Escape'&&gateOpen&&mode==='desk'){stepBack();return}if(e.key==='Escape'&&mode!=='desk'){openDesk();return}if(mode==='film'){if(e.key==='ArrowLeft'){goFilm(filmStable-1);e.preventDefault()}if(e.key==='ArrowRight'){goFilm(filmStable+1);e.preventDefault()}if(e.key==='Home'){goFilm(0);e.preventDefault()}if(e.key==='End'){goFilm(11);e.preventDefault()}}if(mode==='book'){if(e.key==='ArrowLeft'){turnPage(-1);e.preventDefault()}if(e.key==='ArrowRight'){turnPage(1);e.preventDefault()}}});
 
 // Local, original tactile Foley. An AudioContext is never created before a user gesture.
-let soundOn=true,audioCtx=null,master=null,noiseBuffer=null,deskTaps=[],sfxLast={},demoSilent=false;
+let soundOn=true,audioCtx=null,master=null,noiseBuffer=null,deskTaps=[],sfxLast={},demoAudioResetting=false,postDemoAudioGuard=false;
+const activeSfx=new Set();
 const soundIconOn='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h3l4-4v12l-4-4H3z"/><path d="M13 7a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/></svg>',soundIconOff='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h3l4-4v12l-4-4H3z"/><path d="m13 8 4 4m0-4-4 4"/></svg>';
 let soundActivated=false;
 if(!document.hidden)armAudio(true);
-function armAudio(warm=false){if(!soundOn||demoSilent)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!audioCtx){audioCtx=new AC();master=audioCtx.createGain();master.gain.value=.17;master.connect(audioCtx.destination);noiseBuffer=audioCtx.createBuffer(1,Math.floor(audioCtx.sampleRate*.65),audioCtx.sampleRate);let data=noiseBuffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*.66}if(warm){
+function armAudio(warm=false){if(!soundOn||demoAudioResetting||(typeof demoStatus!=='undefined'&&demoStatus==='paused')||postDemoAudioGuard)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!audioCtx){audioCtx=new AC();master=audioCtx.createGain();master.gain.value=.17;master.connect(audioCtx.destination);noiseBuffer=audioCtx.createBuffer(1,Math.floor(audioCtx.sampleRate*.65),audioCtx.sampleRate);let data=noiseBuffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*.66}if(warm){
  master.gain.value=0;
  if(audioCtx.state==='running')setTimeout(()=>{
   if(master?.gain.value===0&&!soundActivated)audioCtx?.suspend().catch(()=>{})
@@ -2177,20 +2178,22 @@ function armAudio(warm=false){if(!soundOn||demoSilent)return;try{const AC=window
 soundActivated=true;
 if(audioCtx.state!=='running')audioCtx.resume().catch(()=>{});if(master){master.gain.cancelScheduledValues(audioCtx.currentTime);master.gain.setTargetAtTime(.17,audioCtx.currentTime,.025)}}catch(e){audioCtx=null;master=null}}
 function updateSound(){const b=$('soundBtn');b.innerHTML=soundOn?soundIconOn:soundIconOff;b.setAttribute('aria-pressed',String(soundOn));b.setAttribute('aria-label',soundOn?'关闭音效':'开启音效');b.title=soundOn?'关闭音效':'开启音效';b.classList.toggle('muted',!soundOn)}
-function toggleSound(){soundOn=!soundOn;if(soundOn)armAudio();else if(master&&audioCtx){const t=audioCtx.currentTime;master.gain.cancelScheduledValues(t);master.gain.setTargetAtTime(0,t,.017)}updateSound();if(soundOn)playSfx('tap',.4)}
+function toggleSound(){soundOn=!soundOn;postDemoAudioGuard=false;if(soundOn)armAudio();else if(master&&audioCtx){const t=audioCtx.currentTime;master.gain.cancelScheduledValues(t);master.gain.setTargetAtTime(0,t,.017);cancelSfx()}updateSound();if(soundOn)playSfx('tap',.4)}
 function envelope(g,t,d,amp,attack=.007){g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.001,amp),t+Math.min(attack,d*.4));g.gain.exponentialRampToValueAtTime(.0001,t+d)}
-function noise(t,d,freq,endFreq,amp,q=.75){if(!audioCtx||!master||!noiseBuffer)return;const src=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();src.buffer=noiseBuffer;filter.type='bandpass';filter.Q.value=q;filter.frequency.setValueAtTime(freq,t);filter.frequency.exponentialRampToValueAtTime(endFreq,t+d);envelope(gain,t,d,amp,.008);src.connect(filter);filter.connect(gain);gain.connect(master);src.start(t,Math.random()*.16);src.stop(t+d+.012);src.onended=()=>{src.disconnect();filter.disconnect();gain.disconnect()}}
-function tone(t,d,from,to,amp){if(!audioCtx||!master)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(to,t+d);envelope(g,t,d,amp,.004);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.012);o.onended=()=>{o.disconnect();g.disconnect()}}
-function playSfx(type,amount=1){if(demoSilent||!soundOn||!audioCtx||!master||(audioCtx.state!=='running'&&!(type==='snap'&&soundActivated&&audioCtx.state==='suspended'&&navigator.userActivation?.isActive))||demoStatus==='paused')return;const now=performance.now(),gap=type==='film'?115:type==='tap'?80:type==='paper'?120:70;if(now-(sfxLast[type]??-10000)<gap)return;sfxLast[type]=now;const t=audioCtx.currentTime+.004,a=clamp(amount,0,1);
+function noise(t,d,freq,endFreq,amp,q=.75){if(!audioCtx||!master||!noiseBuffer)return;const src=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();src.buffer=noiseBuffer;filter.type='bandpass';filter.Q.value=q;filter.frequency.setValueAtTime(freq,t);filter.frequency.exponentialRampToValueAtTime(endFreq,t+d);envelope(gain,t,d,amp,.008);src.connect(filter);filter.connect(gain);gain.connect(master);src.start(t,Math.random()*.16);src.stop(t+d+.012);trackSfx(src,()=>{src.disconnect();filter.disconnect();gain.disconnect()})}
+function tone(t,d,from,to,amp){if(!audioCtx||!master)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(to,t+d);envelope(g,t,d,amp,.004);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.012);trackSfx(o,()=>{o.disconnect();g.disconnect()})}
+function playSfx(type,amount=1){if(demoAudioResetting||postDemoAudioGuard||!soundOn||!audioCtx||!master||(audioCtx.state!=='running'&&!(type==='snap'&&soundActivated&&audioCtx.state==='suspended'&&navigator.userActivation?.isActive))||demoStatus==='paused')return;const now=performance.now(),gap=type==='film'?115:type==='tap'?80:type==='paper'?120:70;if(now-(sfxLast[type]??-10000)<gap)return;sfxLast[type]=now;const t=audioCtx.currentTime+.004,a=clamp(amount,0,1);
 try{if(type==='snap'){noise(t,.08,2050,720,.52*a,1.0);tone(t,.096,240,111,.26*a);noise(t+.046,.045,1150,520,.16*a,.85)}
 else if(type==='tap'){tone(t,.072,138,73,.19*a);noise(t,.055,940,385,.26*a,.8)}
 else if(type==='film'){noise(t,.095,1350,2350,.28*a,.9);noise(t+.023,.075,4100,2400,.12*a,1.1);tone(t,.046,186,132,.07*a)}
 else if(type==='paper'){noise(t,.23,740,2950,.36*a,.7);noise(t+.065,.17,2950,840,.25*a,.8);noise(t+.17,.055,1600,540,.1*a)}
 else if(type==='letter'){noise(t,.16,1050,2800,.31*a,.72);noise(t+.035,.12,2200,530,.26*a,.9);tone(t+.145,.055,140,88,.12*a)}}catch(e){}
 }
+function trackSfx(node,dispose){const entry={node,dispose};activeSfx.add(entry);node.onended=()=>{activeSfx.delete(entry);try{dispose()}catch{}}}
+function cancelSfx(){deskTaps.forEach(clearTimeout);deskTaps=[];for(const entry of activeSfx){try{entry.node.stop()}catch{}try{entry.dispose()}catch{}}activeSfx.clear()}
 function scheduleDeskTaps(){deskTaps.forEach(clearTimeout);deskTaps=[];if(reduced){playSfx('tap',.48);return}for(const [ms,amp]of [[420,.42],[565,.44],[710,.33]])deskTaps.push(setTimeout(()=>{if(unlocked&&mode==='desk'&&demoStatus!=='paused')playSfx('tap',amp)},ms))}
 $('soundBtn').addEventListener('click',toggleSound);updateSound();
-document.addEventListener('pointerdown',e=>{if(!e.target?.closest?.('#soundBtn'))armAudio()},{capture:true,passive:true});document.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')armAudio()},{capture:true});
+document.addEventListener('pointerdown',e=>{if(!demoInProgress())postDemoAudioGuard=false;if(!e.target?.closest?.('#soundBtn'))armAudio()},{capture:true,passive:true});document.addEventListener('keydown',e=>{if(!demoInProgress()&&e.key!=='Escape')postDemoAudioGuard=false;if(e.key==='Enter'||e.key===' '||e.key.startsWith('Arrow'))armAudio()},{capture:true});
 // Opt-in demonstration. A pausable timeline orchestrates existing interactions, with no edits to memories.
 const DEMO_DURATION=36000;
 let demoElapsed=0,demoLast=0,demoStepIndex=0,demoRaf=0,pausedAnimations=[],demoLabel='拉开手帐';
@@ -2271,7 +2274,7 @@ function beginDemoSeasonBridge(i=0){
  app.classList.add('season-bridge');
  // The destination is already populated and decoded during the preceding scene;
  // unlike V24, no renderSeason() or layout-affecting data writes occur here.
- showMode('season');
+ showMode('season');playSfx('paper',.58);
  const target=$('seasonView').querySelector('.season-stack-area'),desk=document.querySelector('.desk');
  const destination=target.getBoundingClientRect();
  if(!destination.width||!destination.height){clearDemoSeasonBridge();return}
@@ -2296,14 +2299,11 @@ function beginDemoSeasonBridge(i=0){
   demoSeasonBridgeProgress=1;clearDemoSeasonBridge()
  },()=>{});
 }
-function beginSilentDemo(){
- demoSilent=true;
- if(master&&audioCtx){try{master.gain.cancelScheduledValues(audioCtx.currentTime);master.gain.setValueAtTime(0,audioCtx.currentTime)}catch{}}
-}
-function endSilentDemo(){
- demoSilent=false;
- if(master&&audioCtx&&soundOn){try{master.gain.cancelScheduledValues(audioCtx.currentTime);master.gain.setTargetAtTime(.17,audioCtx.currentTime,.025)}catch{}}
-}
+// Preserve the listener's sound setting. Only cancel sound tails on pause/exit.
+function resetDemoAudio(){postDemoAudioGuard=false;demoAudioResetting=true;cancelSfx();sfxLast={}}
+function activateDemoAudio(){demoAudioResetting=false;postDemoAudioGuard=false;if(soundOn)armAudio()}
+function pauseDemoAudio(){cancelSfx();if(master&&audioCtx){const t=audioCtx.currentTime;master.gain.cancelScheduledValues(t);master.gain.value=0;master.gain.setValueAtTime(0,t)}}
+function releaseDemoAudio(){cancelSfx();sfxLast={};demoAudioResetting=false;postDemoAudioGuard=true;if(master&&audioCtx){const t=audioCtx.currentTime;master.gain.cancelScheduledValues(t);master.gain.value=soundOn?.17:0;master.gain.setValueAtTime(soundOn?.17:0,t)}}
 const demoSteps=[
 
  [780,'拉开手帐',()=>{$('journal').classList.add('tugging','demo-highlight')}],
@@ -2362,10 +2362,10 @@ updateDemo()}if(demoStatus==='running'||demoStatus==='paused')demoRaf=requestAni
 function freezeAnimations(){pausedAnimations=[];try{if(typeof document.getAnimations==='function')for(const a of document.getAnimations()){if(a.playState==='running'||a.pending){a.pause();pausedAnimations.push(a)}}}catch(e){}}
 function resumeAnimations(){for(const a of pausedAnimations){try{if(a.playState==='paused')a.play()}catch(e){}}pausedAnimations=[]}
 function cleanDemoVisuals(){clearDemoSeasonBridge();cancelDemoSeasonPreparation();for(const id of ['journal','rollItem'])$(id).classList.remove('demo-highlight','tugging');restoreLetterEditor();if(mode==='desk'&&!cameraAnimating)returnLeader(false)}
-function startDemo(){if(cameraAnimating)return;if(demoStatus==='running'||demoStatus==='paused')stopDemo();beginSilentDemo();root.classList.add('demo-cinema');beginDemoPresentation();if(modal)closeModal();openDeskInstant();if(unlocked)lock();cleanDemoVisuals();demoElapsed=0;demoStepIndex=0;demoLabel='拉开手帐';demoStatus='running';app.classList.add('demo-active');document.body.classList.add('demo-running');scheduleDemoSeasonPreparation();$('demoPanel').classList.remove('show');updateDemo();demoLast=performance.now();cancelAnimationFrame(demoRaf);demoRaf=requestAnimationFrame(demoTick)}
-function toggleDemo(){if(demoStatus==='done'||demoStatus==='idle'){startDemo();return}if(demoStatus==='running'){demoStatus='paused';freezeAnimations();updateDemo()}else{demoStatus='running';resumeAnimations();demoLast=performance.now();updateDemo()}}
-function stopDemo(){const wasTug=demoElapsed>=780&&demoElapsed<1450&&!unlocked;demoStatus='idle';cancelAnimationFrame(demoRaf);demoRaf=0;resumeAnimations();cleanDemoVisuals();if(wasTug){const q=clamp((demoElapsed-780)/670,0,1),e=q*q*(3-2*q);animateBand(0,89*e,-11*e)}app.classList.remove('demo-active');document.body.classList.remove('demo-running');$('demoPanel').classList.remove('show');updateDemo();root.classList.remove('demo-cinema');endSilentDemo();endDemoPresentation()}
-function finishDemo(){demoStatus='done';demoElapsed=DEMO_DURATION;demoLabel='演示完成';resumeAnimations();cleanDemoVisuals();app.classList.remove('demo-active');document.body.classList.remove('demo-running');$('demoPanel').classList.remove('show');updateDemo();root.classList.remove('demo-cinema');endSilentDemo();endDemoPresentation()}
+function startDemo(){if(cameraAnimating)return;if(demoStatus==='running'||demoStatus==='paused')stopDemo();resetDemoAudio();activateDemoAudio();demoAudioResetting=true;root.classList.add('demo-cinema');beginDemoPresentation();if(modal)closeModal();openDeskInstant();if(unlocked)lock();cleanDemoVisuals();demoElapsed=0;demoStepIndex=0;demoLabel='拉开手帐';demoStatus='running';activateDemoAudio();app.classList.add('demo-active');document.body.classList.add('demo-running');scheduleDemoSeasonPreparation();$('demoPanel').classList.remove('show');updateDemo();demoLast=performance.now();cancelAnimationFrame(demoRaf);demoRaf=requestAnimationFrame(demoTick)}
+function toggleDemo(){if(demoStatus==='done'||demoStatus==='idle'){startDemo();return}if(demoStatus==='running'){demoStatus='paused';pauseDemoAudio();freezeAnimations();updateDemo()}else{demoStatus='running';activateDemoAudio();resumeAnimations();demoLast=performance.now();updateDemo()}}
+function stopDemo(){const wasTug=demoElapsed>=780&&demoElapsed<1450&&!unlocked;demoStatus='idle';cancelAnimationFrame(demoRaf);demoRaf=0;resumeAnimations();cleanDemoVisuals();if(wasTug){const q=clamp((demoElapsed-780)/670,0,1),e=q*q*(3-2*q);animateBand(0,89*e,-11*e)}app.classList.remove('demo-active');document.body.classList.remove('demo-running');$('demoPanel').classList.remove('show');updateDemo();root.classList.remove('demo-cinema');releaseDemoAudio();endDemoPresentation()}
+function finishDemo(){demoStatus='done';demoElapsed=DEMO_DURATION;demoLabel='演示完成';resumeAnimations();cleanDemoVisuals();app.classList.remove('demo-active');document.body.classList.remove('demo-running');$('demoPanel').classList.remove('show');updateDemo();root.classList.remove('demo-cinema');releaseDemoAudio();endDemoPresentation()}
 $('demoBtn').addEventListener('click',()=>{if(demoStatus==='running'||demoStatus==='paused')toggleDemo();else startDemo()});$('demoToggle').addEventListener('click',toggleDemo);$('demoExit').addEventListener('click',stopDemo);updateDemo();
 function interruptDemo(e){if(demoStatus!=='running'&&demoStatus!=='paused')return;if(e.type!=='keydown'&&e.target?.closest?.('#screenControls'))return;if(e.type==='keydown'){if(e.key===' '||e.code==='Space'){e.preventDefault();e.stopImmediatePropagation();toggleDemo();return}if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();stopDemo();return}if(['Tab','Shift','Control','Alt','Meta'].includes(e.key)){e.preventDefault();e.stopImmediatePropagation();return}}stopDemo();demoSuppressUntil=performance.now()+420;e.preventDefault();e.stopImmediatePropagation()}
 document.addEventListener('pointerdown',interruptDemo,{capture:true});document.addEventListener('wheel',interruptDemo,{capture:true,passive:false});document.addEventListener('keydown',interruptDemo,{capture:true});
